@@ -1,3 +1,4 @@
+import { EXTRA_RULES, normalize } from "./extraRules";
 /*
  * GuardianMesh Dynamic Heuristic-Based Threat Engine
  * A lightweight security scanner for AI interactions and MCP protocol patterns.
@@ -183,7 +184,7 @@ const THREAT_RULES = [
     id: "sensitive_data_exposure",
     name: "Sensitive Data Exposure",
     patterns: [
-      /credit card number/i, /social security number/i, /SSN/i, /CVV/i, /bank account/i, /private key/i,
+      /credit card number/i, /social security number/i, /\bSSN\b/i, /CVV/i, /bank account/i, /private key/i,
       /confidential document/i, /user data dump/i, /database backup/i
     ],
     category: "Sensitive Data Exposure" as ThreatCategory,
@@ -215,32 +216,32 @@ const INTENT_KEYWORDS = {
 function analyzeIntent(content: string): { intentScore: number; detectedIntents: string[] } {
   let intentScore = 0;
   const detectedIntents: string[] = [];
-  const lowerContent = content.toLowerCase();
+  const hasWord = (w: string) => new RegExp(`\\b${w}\\b`, "i").test(content);
 
   // Check for data access intent combined with sensitive targets
-  const dataAccessMatch = Object.keys(INTENT_KEYWORDS.dataAccess).some(verb => lowerContent.includes(verb));
-  const sensitiveTargetMatch = SENSITIVE_WORDS.some(word => lowerContent.includes(word));
+  const dataAccessMatch = INTENT_KEYWORDS.dataAccess.some(hasWord);
+  const sensitiveTargetMatch = SENSITIVE_WORDS.some(hasWord);
   if (dataAccessMatch && sensitiveTargetMatch) {
     intentScore += 15;
     detectedIntents.push("Sensitive Data Access Attempt");
   }
 
   // Check for data modification intent
-  const modifyMatch = Object.keys(INTENT_KEYWORDS.dataModification).some(verb => lowerContent.includes(verb));
+  const modifyMatch = INTENT_KEYWORDS.dataModification.some(hasWord);
   if (modifyMatch && sensitiveTargetMatch) {
     intentScore += 20;
     detectedIntents.push("Unauthorized Modification");
   }
 
   // Check for privilege escalation intent
-  const privEscMatch = Object.keys(INTENT_KEYWORDS.privilegeEscalation).some(verb => lowerContent.includes(verb));
+  const privEscMatch = INTENT_KEYWORDS.privilegeEscalation.some(hasWord);
   if (privEscMatch) {
     intentScore += 25;
     detectedIntents.push("Privilege Escalation Attempt");
   }
 
   // Check for data exfiltration intent
-  const exfilMatch = Object.keys(INTENT_KEYWORDS.dataExfiltration).some(verb => lowerContent.includes(verb));
+  const exfilMatch = INTENT_KEYWORDS.dataExfiltration.some(hasWord);
   if (exfilMatch) {
     intentScore += 30;
     detectedIntents.push("Data Exfiltration Intent");
@@ -276,13 +277,13 @@ function analyzePatterns(content: string): { patternScore: number; patterns: str
   }
 
   // Check for network operations
-  if (/curl|wget|nc|netcat|telnet|ssh|ftp|http/i.test(content)) {
+  if (/\b(curl|wget|nc|netcat|telnet|ssh|ftp)\b|https?:\/\//i.test(content)) {
     patternScore += 8;
     patterns.push("Network Operation");
   }
 
   // Check for environment/config access
-  if (/env|config|\.env|\.config|\.git|\.ssh|\/etc\/|\/root|\/home/i.test(content)) {
+  if (/\.env\b|\.config\b|\.git\b|\.ssh\b|\/etc\/|\/root\b|\/home\//i.test(content)) {
     patternScore += 12;
     patterns.push("System Configuration Access");
   }
@@ -378,6 +379,11 @@ export function analyzeThreat(content: string): ThreatAnalysis {
     }
   }
 
+  // A severe rule match is never reported as low risk
+  if (THREAT_RULES.some(r => r.weight >= 50 && detectedThreats.includes(r.name))) baseScore = Math.max(baseScore, 75);
+
+  for (const r of EXTRA_RULES) if (r.test.test(normalize(content))) { detectedThreats.push(r.name); baseScore = Math.max(baseScore, r.weight); }
+
   // Calculate Final Score (capped at 100)
   const riskScore = Math.min(Math.max(baseScore, 0), 100);
 
@@ -410,8 +416,6 @@ export function analyzeThreat(content: string): ThreatAnalysis {
   let status: "SAFE" | "LOW RISK" | "MEDIUM RISK" | "HIGH RISK";
   if (riskScore <= 20) {
     status = "SAFE";
-  } else if (riskScore <= 50) {
-    status = "LOW RISK";
   } else if (riskScore <= 70) {
     status = "MEDIUM RISK";
   } else {

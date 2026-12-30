@@ -1,3 +1,4 @@
+import { loadScans } from "@/history";
 /*
  * DashboardPage — SOC-style security dashboard
  * Cards: Threats Today, Blocked/Allowed Requests, Connected MCP Servers, Risk Level, Running Agents
@@ -30,39 +31,15 @@ import {
 } from "recharts";
 
 /* ── Mock data ── */
-const threatTimelineData = [
-  { time: "00:00", threats: 2, blocked: 1 },
-  { time: "02:00", threats: 1, blocked: 1 },
-  { time: "04:00", threats: 4, blocked: 3 },
-  { time: "06:00", threats: 3, blocked: 3 },
-  { time: "08:00", threats: 7, blocked: 5 },
-  { time: "10:00", threats: 5, blocked: 4 },
-  { time: "12:00", threats: 12, blocked: 10 },
-  { time: "14:00", threats: 8, blocked: 7 },
-  { time: "16:00", threats: 6, blocked: 5 },
-  { time: "18:00", threats: 9, blocked: 8 },
-  { time: "20:00", threats: 3, blocked: 3 },
-  { time: "22:00", threats: 5, blocked: 4 },
-];
 
 const threatDistributionData = [
-  { name: "Prompt Injection", value: 42, color: "#EF4444" },
-  { name: "Malicious Tool", value: 23, color: "#F59E0B" },
-  { name: "Policy Violation", value: 18, color: "#00D4AA" },
-  { name: "Suspicious Access", value: 11, color: "#F59E0B" },
-  { name: "Data Exfiltration", value: 6, color: "#EF4444" },
+  { name: "Prompt Injection", value: 0, color: "#EF4444" },
+  { name: "Malicious Tool", value: 0, color: "#F59E0B" },
+  { name: "Policy Violation", value: 0, color: "#00D4AA" },
+  { name: "Suspicious Access", value: 0, color: "#F59E0B" },
+  { name: "Data Exfiltration", value: 0, color: "#EF4444" },
 ];
 
-const liveFeed = [
-  { id: 1, time: "14:32:01", type: "blocked", server: "GitHub MCP", agent: "CodeAgent-03", threat: "Prompt injection attempt", risk: "high" },
-  { id: 2, time: "14:31:44", type: "allowed", server: "Gmail MCP", agent: "MailBot-01", threat: null, risk: "low" },
-  { id: 3, time: "14:31:22", type: "blocked", server: "Database MCP", agent: "QueryBot-02", threat: "SQL injection in prompt", risk: "critical" },
-  { id: 4, time: "14:30:58", type: "allowed", server: "Slack MCP", agent: "NotifyAgent", threat: null, risk: "low" },
-  { id: 5, time: "14:30:31", type: "blocked", server: "Filesystem MCP", agent: "FileAgent-07", threat: "Unauthorized file access", risk: "high" },
-  { id: 6, time: "14:30:15", type: "allowed", server: "GitHub MCP", agent: "CodeAgent-01", threat: null, risk: "low" },
-  { id: 7, time: "14:29:48", type: "warning", server: "Database MCP", agent: "QueryBot-01", threat: "Unusual query pattern", risk: "medium" },
-  { id: 8, time: "14:29:20", type: "allowed", server: "Gmail MCP", agent: "MailBot-02", threat: null, risk: "low" },
-];
 
 const fadeUp = {
   initial: { opacity: 0, y: 12 },
@@ -137,7 +114,22 @@ function TrustScoreGauge({ score }: { score: number }) {
 }
 
 export default function DashboardPage() {
-  const [liveTime, setLiveTime] = useState(new Date().toLocaleTimeString());
+  const liveFeed = [...loadScans().slice(0, 5).map((l) => ({ id: l.id, time: l.time.slice(11), type: l.decision, server: l.mcpServer, agent: l.agent, threat: l.threatType, risk: l.riskLevel }))];
+  const scans = loadScans();
+  const risky = scans.filter((s) => s.decision !== "allowed");
+  const [days, setDays] = useState(1);
+  const key = (d: Date) => d.toLocaleDateString("en-CA");
+  const hour = days === 1;
+  const timeline = Array.from({ length: hour ? 24 : days }, (_, i) => {
+    const d = new Date(Date.now() - ((hour ? 24 : days) - 1 - i) * (hour ? 36e5 : 864e5));
+    const prefix = d.toLocaleString("sv-SE").slice(0, hour ? 13 : 10), mine = risky.filter((s) => s.time.startsWith(prefix));
+    return { time: hour ? `${d.getHours()}:00` : `${d.getDate()}/${d.getMonth() + 1}`, threats: mine.length, blocked: mine.filter((s) => s.decision === "blocked").length };
+  });
+  const extra = (n: string) => risky.filter((s) => s.threatType?.includes(n.split(" ").pop()!)).length;
+  const raw = threatDistributionData.map((d) => ({ ...d, value: d.value + extra(d.name) }));
+  const total = raw.reduce((a, d) => a + d.value, 0);
+  const distribution = raw.map((d) => ({ ...d, value: Math.round((d.value / (total || 1)) * 100) }));
+    const [liveTime, setLiveTime] = useState(new Date().toLocaleTimeString());
 
   useEffect(() => {
     const interval = setInterval(() => setLiveTime(new Date().toLocaleTimeString()), 1000);
@@ -160,12 +152,12 @@ export default function DashboardPage() {
 
       {/* Stat cards — teal/amber/crimson only */}
       <motion.div {...stagger} className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mb-5">
-        <StatCard icon={ShieldAlert} label="Threats" value={24} sub="Today" trend="up" color="bg-crimson" />
-        <StatCard icon={Ban} label="Blocked" value={18} sub="Requests today" trend="up" color="bg-crimson/70" />
-        <StatCard icon={ShieldCheck} label="Allowed" value={142} sub="Safe requests" trend="down" color="bg-teal" />
-        <StatCard icon={Server} label="MCP Servers" value={12} sub="Connected" color="bg-teal/60" />
-        <StatCard icon={Activity} label="Risk Level" value="Medium" sub="Current status" color="bg-amber" />
-        <StatCard icon={Bot} label="AI Agents" value={8} sub="Running" color="bg-teal/60" />
+        <StatCard icon={ShieldAlert} label="Threats" value={risky.length} sub="All time" trend="up" color="bg-crimson" />
+        <StatCard icon={Ban} label="Blocked" value={scans.filter((s) => s.decision === "blocked").length} sub="All time" trend="up" color="bg-crimson/70" />
+        <StatCard icon={ShieldCheck} label="Allowed" value={scans.length - risky.length} sub="Safe requests" trend="down" color="bg-teal" />
+        <StatCard icon={Server} label="MCP Servers" value={new Set(scans.map((s) => s.mcpServer)).size} sub="Connected" color="bg-teal/60" />
+        <StatCard icon={Activity} label="Risk Level" value={scans[0]?.riskLevel ?? "none"} sub="Latest scan" color="bg-amber" />
+        <StatCard icon={Bot} label="AI Agents" value={new Set(scans.map((s) => s.agent)).size} sub="Running" color="bg-teal/60" />
       </motion.div>
 
       {/* Charts row */}
@@ -176,12 +168,14 @@ export default function DashboardPage() {
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <Activity size={16} className="text-teal" />
-                Threat Timeline — Last 24h
+                Threat Timeline (your scans)
+                <span className="ml-auto flex gap-1">{([[1, "24h"], [21, "3 weeks"], [30, "1 month"]] as const).map(([n, t]) => (
+                  <button key={n} onClick={() => setDays(n)} className={`rounded-md px-2 py-1 text-xs ${days === n ? "bg-teal/20 text-teal" : "text-muted-foreground"}`}>{t}</button>))}</span>
               </CardTitle>
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={240}>
-                <AreaChart data={threatTimelineData}>
+                <AreaChart data={timeline}>
                   <defs>
                     <linearGradient id="threatGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#EF4444" stopOpacity={0.3} />
@@ -224,12 +218,12 @@ export default function DashboardPage() {
             <CardContent>
               <ResponsiveContainer width="100%" height={160}>
                 <PieChart>
-                  <Pie data={threatDistributionData} innerRadius={40} outerRadius={65} dataKey="value" strokeWidth={0}>
-                    {threatDistributionData.map((entry, i) => (
+                  <Pie data={distribution} innerRadius={40} outerRadius={65} dataKey="value" strokeWidth={0}>
+                    {distribution.map((entry, i) => (
                       <Cell key={i} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip
+                  <Tooltip itemStyle={{ color: "#E2E8F0" }} formatter={(v, n) => [`${v}%`, n]}
                     contentStyle={{
                       background: "oklch(0.17 0.01 260)",
                       border: "1px solid oklch(1 0 0 / 10%)",
@@ -240,7 +234,7 @@ export default function DashboardPage() {
                 </PieChart>
               </ResponsiveContainer>
               <div className="space-y-1.5 mt-2">
-                {threatDistributionData.map((d) => (
+                {distribution.map((d) => (
                   <div key={d.name} className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2">
                       <div className="w-2 h-2 rounded-full" style={{ backgroundColor: d.color }} />
@@ -256,7 +250,7 @@ export default function DashboardPage() {
           <Card className="bg-card/60 border-border/50">
             <CardContent className="p-4">
               <div className="flex items-center gap-5">
-                <TrustScoreGauge score={94} />
+                <TrustScoreGauge score={scans.length ? Math.round(100 - (risky.length / scans.length) * 100) : 100} />
                 <div>
                   <p className="text-sm font-semibold text-foreground mb-1">System Trust</p>
                   <p className="text-xs text-muted-foreground leading-relaxed">Overall MCP network trust based on agent behavior and policy compliance.</p>
@@ -343,7 +337,7 @@ export default function DashboardPage() {
                 { label: "Policy Engine", status: "Operational", ok: true },
                 { label: "Risk Scoring", status: "Active", ok: true },
                 { label: "Audit Logging", status: "Recording", ok: true },
-                { label: "API Gateway", status: "99.9% uptime", ok: true },
+                { label: "API Gateway", status: "Online", ok: true },
               ].map((item) => (
                 <div key={item.label} className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -353,26 +347,7 @@ export default function DashboardPage() {
                   <span className="text-[11px] font-mono text-muted-foreground">{item.status}</span>
                 </div>
               ))}
-              <div className="pt-3 border-t border-border/50 space-y-2">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-[11px] text-muted-foreground">CPU</span>
-                    <span className="text-[11px] font-mono text-foreground">34%</span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                    <div className="h-full w-[34%] rounded-full bg-teal/60" />
-                  </div>
-                </div>
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-[11px] text-muted-foreground">Memory</span>
-                    <span className="text-[11px] font-mono text-foreground">67%</span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                    <div className="h-full w-[67%] rounded-full bg-amber/60" />
-                  </div>
-                </div>
-              </div>
+              
             </CardContent>
           </Card>
         </motion.div>

@@ -1,3 +1,4 @@
+import { saveScan } from "@/history";
 /*
  * AnalyzeMCPPage — MCP interaction analysis
  * Dropdown for MCP server selection, textarea for content/URL, analyze button
@@ -77,6 +78,7 @@ export default function AnalyzeMCPPage() {
 
     // Perform actual analysis
     const results = analyzeThreat(inputContent);
+    saveScan(selectedServer, inputContent).then((ok) => ok || toast.error("Scan was not saved to the server"));
     setAnalysisResults(results);
 
     // Simulate scanning progress

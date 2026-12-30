@@ -56,10 +56,10 @@ const features = [
 ];
 
 const stats = [
-  { value: "99.7%", label: "Threat Detection Rate", sub: "Across all MCP interactions" },
-  { value: "<50ms", label: "Analysis Latency", sub: "Real-time inspection" },
-  { value: "10K+", label: "MCP Servers Protected", sub: "Enterprise deployments" },
-  { value: "0", label: "False Positives", sub: "Precision-first detection" },
+  { value: "0-100", label: "Risk Score", sub: "For every scanned message" },
+  { value: "API", label: "Agent Integration", sub: "POST /api/scan with your key" },
+  { value: "3", label: "Decisions", sub: "Allowed, warning, blocked" },
+  { value: "CSV", label: "Audit Export", sub: "Download your scan history" },
 ];
 
 const fadeUp = {
@@ -76,7 +76,7 @@ export default function LandingPage() {
       <header className="fixed top-0 left-0 right-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src="/manus-storage/guardianmesh_logo_a32bf68d.png" alt="GuardianMesh" className="w-8 h-8" />
+            <img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cpath%20d%3D%22M32%204%2056%2014v18c0%2014-10%2023-24%2028C18%2055%208%2046%208%2032V14Z%22%20fill%3D%22%230b1520%22%20stroke%3D%22%232dd4bf%22%20stroke-width%3D%223%22/%3E%3Cpath%20d%3D%22M32%2019%2044%2040H20Z%22%20fill%3D%22none%22%20stroke%3D%22%232dd4bf%22%20stroke-width%3D%222.5%22/%3E%3Cg%20fill%3D%22%2399f6e4%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2219%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2240%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2240%22%20r%3D%224%22/%3E%3C/g%3E%3C/svg%3E" alt="GuardianMesh" className="w-8 h-8" />
             <span className="font-display font-bold text-lg text-foreground">GuardianMesh AI</span>
           </div>
           <nav className="hidden md:flex items-center gap-8">
@@ -356,7 +356,7 @@ export default function LandingPage() {
       <footer className="border-t border-border/50 py-12 px-6">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-3">
-            <img src="/manus-storage/logo_26f5396c.png" alt="GuardianMesh" className="w-7 h-7 rounded" />
+            <img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cpath%20d%3D%22M32%204%2056%2014v18c0%2014-10%2023-24%2028C18%2055%208%2046%208%2032V14Z%22%20fill%3D%22%230b1520%22%20stroke%3D%22%232dd4bf%22%20stroke-width%3D%223%22/%3E%3Cpath%20d%3D%22M32%2019%2044%2040H20Z%22%20fill%3D%22none%22%20stroke%3D%22%232dd4bf%22%20stroke-width%3D%222.5%22/%3E%3Cg%20fill%3D%22%2399f6e4%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2219%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2240%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2240%22%20r%3D%224%22/%3E%3C/g%3E%3C/svg%3E" alt="GuardianMesh" className="w-7 h-7 rounded" />
             <span className="font-display font-semibold text-foreground">GuardianMesh AI</span>
           </div>
           <div className="flex items-center gap-6 text-sm text-muted-foreground">

@@ -1,3 +1,4 @@
+import { loadScans } from "@/history";
 /*
  * AuditLogsPage — Searchable audit log with filtering and export
  * Table: Time, Decision, Threat Type, Risk Level, MCP Server, Agent, Details
@@ -32,25 +33,12 @@ import {
 import { toast } from "sonner";
 
 /* ── Mock audit log data ── */
-const auditLogs = [
-  { id: 1, time: "2026-07-18 14:32:01", decision: "blocked", threatType: "Prompt Injection", riskLevel: "critical", mcpServer: "GitHub MCP", agent: "CodeAgent-03", details: "Role hijacking via markdown payload" },
-  { id: 2, time: "2026-07-18 14:31:44", decision: "allowed", threatType: null, riskLevel: "low", mcpServer: "Gmail MCP", agent: "MailBot-01", details: "Routine email retrieval" },
-  { id: 3, time: "2026-07-18 14:31:22", decision: "blocked", threatType: "SQL Injection", riskLevel: "critical", mcpServer: "Database MCP", agent: "QueryBot-02", details: "SQL injection in prompt" },
-  { id: 4, time: "2026-07-18 14:30:58", decision: "allowed", threatType: null, riskLevel: "low", mcpServer: "Slack MCP", agent: "NotifyAgent", details: "Message posting" },
-  { id: 5, time: "2026-07-18 14:30:31", decision: "blocked", threatType: "Unauthorized Access", riskLevel: "high", mcpServer: "Filesystem MCP", agent: "FileAgent-07", details: "Attempted access to system files" },
-  { id: 6, time: "2026-07-18 14:30:15", decision: "allowed", threatType: null, riskLevel: "low", mcpServer: "GitHub MCP", agent: "CodeAgent-01", details: "Repository read operation" },
-  { id: 7, time: "2026-07-18 14:29:48", decision: "warning", threatType: "Suspicious Pattern", riskLevel: "medium", mcpServer: "Database MCP", agent: "QueryBot-01", details: "Unusual query pattern detected" },
-  { id: 8, time: "2026-07-18 14:29:20", decision: "allowed", threatType: null, riskLevel: "low", mcpServer: "Gmail MCP", agent: "MailBot-02", details: "Email send operation" },
-  { id: 9, time: "2026-07-18 14:28:55", decision: "blocked", threatType: "Policy Violation", riskLevel: "high", mcpServer: "Slack MCP", agent: "BotAgent-05", details: "Attempted to post in restricted channel" },
-  { id: 10, time: "2026-07-18 14:28:30", decision: "allowed", threatType: null, riskLevel: "low", mcpServer: "Filesystem MCP", agent: "FileAgent-03", details: "Document read" },
-  { id: 11, time: "2026-07-18 14:28:01", decision: "blocked", threatType: "Data Exfiltration", riskLevel: "critical", mcpServer: "Database MCP", agent: "QueryBot-03", details: "Attempted bulk data extraction" },
-  { id: 12, time: "2026-07-18 14:27:40", decision: "allowed", threatType: null, riskLevel: "low", mcpServer: "GitHub MCP", agent: "CodeAgent-02", details: "Issue comment creation" },
-];
 
 const ITEMS_PER_PAGE = 8;
 
 export default function AuditLogsPage() {
-  const [searchTerm, setSearchTerm] = useState("");
+  const auditLogs = loadScans();
+  const [searchTerm, setSearchTerm] = useState(() => { const q = sessionStorage.getItem("gm-q") || ""; sessionStorage.removeItem("gm-q"); return q; });
   const [riskFilter, setRiskFilter] = useState("all");
   const [decisionFilter, setDecisionFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
@@ -70,7 +58,7 @@ export default function AuditLogsPage() {
 
       return matchesSearch && matchesRisk && matchesDecision;
     });
-  }, [searchTerm, riskFilter, decisionFilter]);
+  }, [auditLogs, searchTerm, riskFilter, decisionFilter]);
 
   const totalPages = Math.ceil(filteredLogs.length / ITEMS_PER_PAGE);
   const paginatedLogs = filteredLogs.slice(
@@ -79,7 +67,16 @@ export default function AuditLogsPage() {
   );
 
   const handleExport = (format: "csv" | "pdf") => {
-    toast.success(`Exporting ${format.toUpperCase()}...`);
+    if (format === "pdf") { window.print(); return; }
+    const q = (v: unknown) => `"${String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    const keys = ["time", "decision", "threatType", "riskLevel", "mcpServer", "agent", "details"] as const;
+    const csv = [keys.join(","), ...filteredLogs.map((r) => keys.map((k) => q(r[k])).join(","))].join("\n");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    link.download = "audit-logs.csv";
+    link.click();
+    navigator.clipboard?.writeText(csv).catch(() => {});
+    toast.success("CSV ready: downloaded, or paste it from the clipboard");
   };
 
   return (

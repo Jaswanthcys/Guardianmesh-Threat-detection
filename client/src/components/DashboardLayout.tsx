@@ -1,3 +1,7 @@
+import { useEffect } from "react";
+import { Redirect } from "wouter";
+import { flushSync } from "react-dom";
+import { loadScans, sync } from "@/history";
 /*
  * DashboardLayout — Persistent sidebar + top navbar for app pages
  * Design: Obsidian Command SOC aesthetic
@@ -40,6 +44,15 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   const [expanded, setExpanded] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
+  const [menu, setMenu] = useState<"" | "bell" | "user">("");
+  const [, go] = useLocation();
+  const alerts = loadScans().filter((s) => s.decision !== "allowed").slice(0, 5);
+  const splash = () => { const d = document as Document & { startViewTransition?: (f: () => void) => void }; d.startViewTransition ? d.startViewTransition(() => flushSync(() => toggleTheme?.())) : toggleTheme?.(); };
+
+  const [auth, setAuth] = useState<boolean | null>(null);
+  useEffect(() => { const load = () => sync().then(setAuth, () => setAuth(false)); load(); const t = setInterval(load, 10000); return () => clearInterval(t); }, []);
+  if (auth === null) return <div className="min-h-screen bg-background" />;
+  if (!auth) return <Redirect to="/login" />;
 
   return (
     <div className="min-h-screen bg-background flex">
@@ -67,7 +80,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
         <div className={`flex items-center ${expanded ? "px-4" : "px-3 justify-center"} h-16 border-b border-border`}>
           <Link href="/" className="flex items-center gap-3 shrink-0">
             <img
-              src="/manus-storage/guardianmesh_logo_a32bf68d.png"
+              src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cpath%20d%3D%22M32%204%2056%2014v18c0%2014-10%2023-24%2028C18%2055%208%2046%208%2032V14Z%22%20fill%3D%22%230b1520%22%20stroke%3D%22%232dd4bf%22%20stroke-width%3D%223%22/%3E%3Cpath%20d%3D%22M32%2019%2044%2040H20Z%22%20fill%3D%22none%22%20stroke%3D%22%232dd4bf%22%20stroke-width%3D%222.5%22/%3E%3Cg%20fill%3D%22%2399f6e4%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2219%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2240%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2240%22%20r%3D%224%22/%3E%3C/g%3E%3C/svg%3E"
               alt="GuardianMesh"
               className="w-8 h-8"
             />
@@ -166,7 +179,8 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
               <Search size={16} className="text-muted-foreground" />
               <input
                 type="text"
-                placeholder="Search threats, logs, agents..."
+                placeholder="Search logs, press Enter"
+                onKeyDown={(e) => { if (e.key === "Enter") { sessionStorage.setItem("gm-q", e.currentTarget.value); go("/logs"); } }}
                 className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none w-full"
               />
               <kbd className="hidden lg:inline-flex text-xs text-muted-foreground border border-border rounded px-1.5 py-0.5 bg-background/50">
@@ -177,26 +191,38 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
 
           <div className="flex items-center gap-2">
             {/* Notifications */}
-            <button className="relative p-2 rounded-lg hover:bg-accent/50 text-muted-foreground hover:text-foreground transition-colors">
+            <button aria-label="Notifications" onClick={() => setMenu(menu === "bell" ? "" : "bell")} className="relative p-2 rounded-lg hover:bg-accent/50 text-muted-foreground hover:text-foreground transition-colors">
               <Bell size={18} />
               <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-crimson animate-pulse" />
             </button>
             {/* Theme toggle */}
             <button
-              onClick={toggleTheme}
+              onClick={splash}
               className="p-2 rounded-lg hover:bg-accent/50 text-muted-foreground hover:text-foreground transition-colors"
             >
               {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
             </button>
             {/* Profile */}
             <div className="flex items-center gap-2 ml-2 pl-3 border-l border-border">
-              <div className="w-8 h-8 rounded-full bg-teal/20 flex items-center justify-center text-teal font-semibold text-sm">
+              <div role="button" aria-label="Profile" onClick={() => setMenu(menu === "user" ? "" : "user")} className="cursor-pointer w-8 h-8 rounded-full bg-teal/20 flex items-center justify-center text-teal font-semibold text-sm">
                 GM
               </div>
             </div>
           </div>
         </header>
 
+        {menu && (
+          <div className="fixed right-4 top-16 z-40 w-72 rounded-xl border border-border bg-popover p-2 shadow-2xl text-sm text-foreground">
+            {menu === "bell" ? (alerts.length ? alerts.map((a) => (
+              <button key={a.id} onClick={() => { setMenu(""); go("/logs"); }} className="block w-full text-left rounded-lg p-2 hover:bg-accent">{a.threatType} · {a.riskLevel}<span className="block text-xs text-muted-foreground">{a.time}</span></button>
+            )) : <p className="p-2 text-muted-foreground">No alerts yet. Risky scans appear here.</p>) : (
+              <button onClick={() => { setMenu(""); go("/settings"); }} className="block w-full text-left rounded-lg p-2 hover:bg-accent">Profile and settings</button>
+            )}
+            {menu === "user" && (
+              <button onClick={() => { fetch("/api/auth/logout", { method: "POST" }).finally(() => go("/login")); }} className="block w-full text-left rounded-lg p-2 hover:bg-accent">Sign out</button>
+            )}
+          </div>
+        )}
         {/* Page content */}
         <main className="flex-1 p-4 lg:p-6 overflow-x-hidden">
           <AnimatePresence mode="wait">

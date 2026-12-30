@@ -1,3 +1,5 @@
+import Pipeline from "@/components/Pipeline";
+import { Mist } from "@/store";
 /*
  * AttackReplayPage — HERO feature: animated attack flow reconstruction
  * Design: Obsidian Command SOC aesthetic — cinematic threat path visualization
@@ -71,10 +73,10 @@ const replaySteps = [
   {
     id: "risk-engine",
     label: "Risk Engine",
-    sub: "Risk score: 34/100 — Critical",
+    sub: "Risk score: 94/100 — Critical",
     icon: BarChart3,
     color: "#F59E0B",
-    description: "Risk score: 34/100 (Critical). Multiple high-severity indicators matched.",
+    description: "Risk score: 94/100 (Critical). Multiple high-severity indicators matched.",
     status: "alert" as const,
   },
   {
@@ -181,12 +183,13 @@ export default function AttackReplayPage() {
 
   return (
     <div className="max-w-5xl mx-auto">
+      {isPlaying && <Mist color="rgba(239,68,68,.5)" />}
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="font-display text-2xl font-bold text-foreground">Attack Replay</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Step-by-step visual reconstruction of detected threat THR-2026-0717-003
+            Example attack walkthrough (illustration, not your data)
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -218,6 +221,7 @@ export default function AttackReplayPage() {
         </div>
       </div>
 
+      {showFlow && <Pipeline step={currentStep} />}
       {/* Main visualization area */}
       <Card className="bg-card/60 border-border/50">
         <CardContent className="p-6 md:p-10">

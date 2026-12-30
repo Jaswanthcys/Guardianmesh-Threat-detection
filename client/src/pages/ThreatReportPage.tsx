@@ -1,3 +1,4 @@
+import { Mist } from "@/store";
 /*
  * ThreatReportPage — Detailed threat analysis report
  * Risk Meter, Threat Level, Type, Confidence, Policy Violations,
@@ -48,7 +49,7 @@ function RiskMeter({ score }: { score: number }) {
   const offset = circumference - (score / 100) * circumference;
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="relative flex flex-col items-center">
       <svg width="160" height="160" viewBox="0 0 160 160" className="transform -rotate-90">
         <circle
           cx="80"
@@ -73,7 +74,7 @@ function RiskMeter({ score }: { score: number }) {
           strokeLinecap="round"
         />
       </svg>
-      <div className="absolute flex flex-col items-center">
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-3xl font-bold text-foreground">{score}</span>
         <span className="text-xs text-muted-foreground">Risk Score</span>
       </div>
@@ -135,6 +136,7 @@ export default function ThreatReportPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
+      <Mist color={threatReport.riskScore > 70 ? "rgba(239,68,68,.55)" : threatReport.riskScore > 30 ? "rgba(245,158,11,.45)" : "rgba(34,197,94,.5)"} />
       {/* Header */}
       <motion.div {...fadeUp} className="mb-8">
         <h1 className="font-display text-3xl font-bold text-foreground mb-2">Threat Analysis Report</h1>

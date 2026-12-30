@@ -1,3 +1,4 @@
+import { useStored } from "@/store";
 /*
  * SettingsPage — App settings with tabs
  * Tabs: MCP Servers, API Keys, Notifications, Profile, Security Policies
@@ -45,23 +46,20 @@ const tabs = [
   { id: "policies", label: "Security Policies", icon: Shield },
 ];
 
-const connectedServers = [
-  { id: "github", label: "GitHub MCP", icon: Code2, status: "connected", requests: "1,247" },
-  { id: "gmail", label: "Gmail MCP", icon: Mail, status: "connected", requests: "832" },
-  { id: "database", label: "Database MCP", icon: Database, status: "connected", requests: "567" },
-  { id: "filesystem", label: "Filesystem MCP", icon: Folder, status: "connected", requests: "312" },
-  { id: "slack", label: "Slack MCP", icon: MessageSquare, status: "connected", requests: "198" },
-];
+const connectedServers: { id: number | string; label: string; requests: number; icon: typeof Plus }[] = [];
 
-const mockApiKeys = [
-  { id: "gm-api-001", name: "Production", key: "gm_live_k8j2h...x9f3", created: "2026-07-01", usage: "12.4K requests" },
-  { id: "gm-api-002", name: "Development", key: "gm_dev_m4n7p...q2w8", created: "2026-07-10", usage: "3.2K requests" },
-];
+
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState("servers");
   const [showKeys, setShowKeys] = useState(false);
   const { theme, toggleTheme } = useTheme();
+  const [removed, setRemoved] = useStored<(string | number)[]>("gm-removed", []);
+  const [servers, setServers] = useStored<string[]>("gm-servers", []);
+  const [newKey, setNewKey] = useState("");
+  const [policies, setPolicies] = useStored<number>("gm-policies", 0);
+  const [prefs, setPrefs] = useStored<Record<string, boolean>>("gm-prefs", {});
+  const [profile, setProfile] = useStored<Record<string, string>>("gm-profile", {});
 
   return (
     <div className="max-w-5xl mx-auto">
@@ -79,12 +77,13 @@ export default function SettingsPage() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
+              className={`relative flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
                 activeTab === tab.id
-                  ? "bg-teal/10 text-teal border border-teal/20"
+                  ? "text-teal border border-transparent"
                   : "text-muted-foreground hover:text-foreground hover:bg-accent/30 border border-transparent"
               }`}
             >
+              {activeTab === tab.id && <motion.span layoutId="tab" className="absolute inset-0 rounded-lg bg-teal/15 border border-teal/30" transition={{ type: "spring", stiffness: 350, damping: 26 }} />}
               <Icon size={16} />
               {tab.label}
             </button>
@@ -106,13 +105,13 @@ export default function SettingsPage() {
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-semibold text-foreground">Connected MCP Servers</CardTitle>
-                  <Button size="sm" className="bg-teal text-background hover:bg-teal/90 text-xs">
+                  <Button onClick={() => { setServers([...servers, `Custom MCP ${servers.length + 1}`]); toast.success("Server added"); }} size="sm" className="bg-teal text-background hover:bg-teal/90 text-xs">
                     <Plus size={14} className="mr-1.5" /> Add Server
                   </Button>
                 </div>
               </CardHeader>
               <CardContent className="space-y-2">
-                {connectedServers.map((server) => {
+                {[...connectedServers, ...servers.map((label) => ({ icon: Plus, id: label, label, requests: 0 }))].filter((x) => !removed.includes(x.id)).map((server) => {
                   const Icon = server.icon;
                   return (
                     <div key={server.id} className="flex items-center justify-between p-3 rounded-lg bg-background/30 border border-border/30">
@@ -130,7 +129,7 @@ export default function SettingsPage() {
                           <div className="w-1.5 h-1.5 rounded-full bg-teal mr-1.5" />
                           Connected
                         </Badge>
-                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground">
+                        <Button aria-label="Remove" onClick={() => setRemoved([...removed, server.id])} variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground">
                           <Trash2 size={14} />
                         </Button>
                       </div>
@@ -149,36 +148,18 @@ export default function SettingsPage() {
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-semibold text-foreground">API Keys</CardTitle>
-                  <Button size="sm" className="bg-teal text-background hover:bg-teal/90 text-xs">
+                  <Button onClick={() => { fetch("/api/key", { method: "POST" }).then((r) => r.json()).then((d) => { setNewKey(d.key); toast.success("Key created. Copy it now, it is shown once."); }); }} size="sm" className="bg-teal text-background hover:bg-teal/90 text-xs">
                     <Plus size={14} className="mr-1.5" /> Generate Key
                   </Button>
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">
-                {mockApiKeys.map((key) => (
-                  <div key={key.id} className="flex items-center justify-between p-3 rounded-lg bg-background/30 border border-border/30">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-purple-500/10 flex items-center justify-center">
-                        <Key size={18} className="text-purple-400" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-foreground">{key.name}</p>
-                        <p className="text-xs font-mono text-muted-foreground">
-                          {showKeys ? key.key : key.key.replace(/gm_.*\.\.\./, "gm_••••••••...")}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground mr-2">{key.usage}</span>
-                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground" onClick={() => toast.success("Key copied!")}>
-                        <Copy size={14} />
-                      </Button>
-                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground">
-                        <Trash2 size={14} />
-                      </Button>
-                    </div>
+                {newKey ? (
+                  <div className="space-y-2">
+                    <p className="break-all font-mono text-xs text-foreground">{showKeys ? newKey : "gm_••••••••••••"}</p>
+                    <Button size="sm" variant="outline" onClick={() => navigator.clipboard.writeText(newKey).then(() => toast.success("Key copied!"))}><Copy size={14} className="mr-1.5" /> Copy</Button>
                   </div>
-                ))}
+                ) : <p className="text-xs text-muted-foreground">Generate a key to send scans to POST /api/scan. A new key replaces the old one.</p>}
                 <div className="flex items-center gap-2 pt-2">
                   <button
                     onClick={() => setShowKeys(!showKeys)}
@@ -213,7 +194,7 @@ export default function SettingsPage() {
                     <p className="text-sm font-medium text-foreground">{item.label}</p>
                     <p className="text-xs text-muted-foreground">{item.desc}</p>
                   </div>
-                  <Switch checked={item.enabled} onCheckedChange={() => toast.info("Preference updated")} />
+                  <Switch checked={prefs[item.label] ?? item.enabled} onCheckedChange={(v) => { setPrefs({ ...prefs, [item.label]: v }); toast.info("Preference saved"); }} />
                 </div>
               ))}
             </CardContent>
@@ -237,27 +218,27 @@ export default function SettingsPage() {
                     <p className="text-xs text-muted-foreground">admin@guardianmesh.ai</p>
                     <p className="text-xs text-muted-foreground mt-1">Enterprise Plan — 12 MCP servers</p>
                   </div>
-                  <Button variant="outline" size="sm" className="ml-auto border-border/50">
-                    <Edit3 size={14} className="mr-1.5" /> Edit
+                  <Button onClick={() => toast.success("Profile saved")} variant="outline" size="sm" className="ml-auto border-border/50">
+                    <Edit3 size={14} className="mr-1.5" /> Save
                   </Button>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1.5 block">Full Name</label>
-                    <Input defaultValue="Security Admin" className="bg-background/50 border-border/50 text-sm" />
+                    <Input value={profile["Security Admin"] ?? "Security Admin"} onChange={(e) => setProfile({ ...profile, "Security Admin": e.target.value })} className="bg-background/50 border-border/50 text-sm" />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1.5 block">Email</label>
-                    <Input defaultValue="admin@guardianmesh.ai" className="bg-background/50 border-border/50 text-sm" />
+                    <Input value={profile["admin@guardianmesh.ai"] ?? "admin@guardianmesh.ai"} onChange={(e) => setProfile({ ...profile, "admin@guardianmesh.ai": e.target.value })} className="bg-background/50 border-border/50 text-sm" />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1.5 block">Organization</label>
-                    <Input defaultValue="GuardianMesh Corp" className="bg-background/50 border-border/50 text-sm" />
+                    <Input value={profile["GuardianMesh Corp"] ?? "GuardianMesh Corp"} onChange={(e) => setProfile({ ...profile, "GuardianMesh Corp": e.target.value })} className="bg-background/50 border-border/50 text-sm" />
                   </div>
                   <div>
                     <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1.5 block">Role</label>
-                    <Input defaultValue="Security Engineer" className="bg-background/50 border-border/50 text-sm" />
+                    <Input value={profile["Security Engineer"] ?? "Security Engineer"} onChange={(e) => setProfile({ ...profile, "Security Engineer": e.target.value })} className="bg-background/50 border-border/50 text-sm" />
                   </div>
                 </div>
               </CardContent>
@@ -291,21 +272,22 @@ export default function SettingsPage() {
           <Card className="bg-card/60 border-border/50">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-sm font-semibold text-foreground">Security Policies</CardTitle>
-                <Button size="sm" className="bg-teal text-background hover:bg-teal/90 text-xs">
+                <CardTitle className="text-sm font-semibold text-foreground">Security Policies (examples)</CardTitle>
+                <Button onClick={() => { setPolicies(policies + 1); toast.success("Policy added"); }} size="sm" className="bg-teal text-background hover:bg-teal/90 text-xs">
                   <Plus size={14} className="mr-1.5" /> New Policy
                 </Button>
               </div>
             </CardHeader>
             <CardContent className="space-y-2">
               {[
-                { id: "POL-001", name: "No system prompt modification", scope: "All MCP servers", enforcement: "Strict", violations: 12 },
+                { id: "POL-001", name: "No system prompt modification", scope: "All MCP servers", enforcement: "Strict", violations: 0 },
                 { id: "POL-002", name: "Rate limiting — 100 req/min", scope: "All agents", enforcement: "Enforced", violations: 0 },
-                { id: "POL-003", name: "No unauthorized tool access", scope: "All MCP servers", enforcement: "Strict", violations: 7 },
-                { id: "POL-004", name: "Data classification check", scope: "Database MCP", enforcement: "Warn", violations: 3 },
+                { id: "POL-003", name: "No unauthorized tool access", scope: "All MCP servers", enforcement: "Strict", violations: 0 },
+                { id: "POL-004", name: "Data classification check", scope: "Database MCP", enforcement: "Warn", violations: 0 },
                 { id: "POL-005", name: "No credential exposure", scope: "All agents", enforcement: "Strict", violations: 0 },
-                { id: "POL-006", name: "Prompt sanitization", scope: "All MCP servers", enforcement: "Enforced", violations: 1 },
-                { id: "POL-007", name: "Input sanitization required", scope: "Filesystem MCP", enforcement: "Warn", violations: 5 },
+                { id: "POL-006", name: "Prompt sanitization", scope: "All MCP servers", enforcement: "Enforced", violations: 0 },
+                { id: "POL-007", name: "Input sanitization required", scope: "Filesystem MCP", enforcement: "Warn", violations: 0 },
+              ...Array.from({ length: policies }, (_, i) => ({ id: `POL-${String(i + 8).padStart(3, "0")}`, name: "New custom policy", scope: "All agents", enforcement: "Warn", violations: 0 })),
               ].map((policy) => (
                 <div key={policy.id} className="flex items-center justify-between p-3 rounded-lg bg-background/30 border border-border/30">
                   <div className="flex items-center gap-3">
@@ -319,7 +301,7 @@ export default function SettingsPage() {
                         <span className="text-xs font-mono text-muted-foreground">{policy.id}</span>
                         <span className="text-sm font-medium text-foreground">{policy.name}</span>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">{policy.scope} — {policy.violations} violations</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{policy.scope} (example, not enforced yet)</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
